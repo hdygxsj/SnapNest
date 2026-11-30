@@ -12,6 +12,8 @@ final class ResidentWindowDelegate: NSObject, NSWindowDelegate {
 }
 
 struct MenuBarPanel: View {
+    @Environment(\.colorScheme) private var scheme
+    private var accent: Color { WorkspaceTheme.accent(scheme) }
     @ObservedObject var model: AppModel
     @ObservedObject var updates: UpdateController
     var capture: (CaptureMode) -> Void
@@ -22,7 +24,7 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Image(systemName: "viewfinder").foregroundStyle(.mint)
+                Image(systemName: "viewfinder").foregroundStyle(accent)
                 Text("轻屿").font(.headline)
                 Spacer()
                 Text("⌘⇧X").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
@@ -33,7 +35,7 @@ struct MenuBarPanel: View {
                 Button(model.phase == .paused ? "继续录制" : "暂停录制") { model.toggleRecordingPause() }.disabled(!model.canToggleRecording)
             }
             if model.isRecordingSession || model.phase == .scrolling || model.phase == .capturing {
-                Button("结束捕捉") { stop() }.buttonStyle(.borderedProminent).tint(.mint)
+                Button("结束捕捉") { stop() }.buttonStyle(.borderedProminent).tint(accent)
             }
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach([CaptureMode.area, .repeatArea, .window, .full, .regionRecord, .gif, .long, .record], id: \.self) { mode in
@@ -57,6 +59,7 @@ struct MenuBarPanel: View {
                 Spacer()
                 Button("退出轻屿", action: quit).disabled(model.busy)
             }
-        }.padding(18).frame(width: 330)
+        }.padding(18).frame(width: 330).tint(accent)
+            .background(WorkspaceTheme.surface(scheme))
     }
 }

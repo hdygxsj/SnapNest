@@ -97,6 +97,11 @@ final class CanvasView: NSView {
             if draft != nil { draft = nil; needsDisplay = true } else { cancel?() }
             return
         }
+        if (event.keyCode == 36 || event.keyCode == 76), event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            pendingText?.cancel(); pendingText = nil
+            draft = nil
+            save?(); return
+        }
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "c" { copy?(); return }
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "s" { save?(); return }
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "z" {
@@ -115,9 +120,17 @@ final class CanvasView: NSView {
     }
 }
 
+/// UI chrome follows the workspace theme; annotation colors remain the user's choice.
+private struct CaptureSelectionOutline: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { Rectangle().stroke(WorkspaceTheme.accent(scheme), lineWidth: 1) }
+}
+
 /// Only the controls live in this panel; the image stays over its original screen region.
 struct FloatingEditorToolbar: View {
     @ObservedObject var document: EditorDocument
+    @Environment(\.colorScheme) private var scheme
+    private var accent: Color { WorkspaceTheme.accent(scheme) }
     let canSwitch: Bool
     var save: () -> Void
     var copy: () -> Void
@@ -126,10 +139,15 @@ struct FloatingEditorToolbar: View {
     var pin: () -> Void = {}
     var recognize: () -> Void = {}
     var adjust: () -> Void = {}
-    static let size = CGSize(width: 520, height: 88)
+    static let size = CGSize(width: 560, height: 112)
     private let colors: [(String, Color)] = [("红色", .red), ("橙色", .orange), ("黄色", .yellow), ("绿色", .green), ("蓝色", .blue), ("白色", .white), ("黑色", .black)]
     var body: some View {
         VStack(spacing: 5) {
+            HStack {
+                Text("截图已就绪").font(.system(size: 11, weight: .semibold))
+                Spacer()
+                Text("双击复制退出 · ↩ 完成保存").font(.system(size: 11)).foregroundStyle(.secondary)
+            }.frame(height: 18)
             HStack(spacing: 4) {
                 ForEach(EditorTool.allCases, id: \.self) { tool in
                     Button { document.tool = tool } label: {
@@ -137,11 +155,11 @@ struct FloatingEditorToolbar: View {
                             if tool == .text { Text("T").font(.system(size: 16, weight: .semibold, design: .serif)) }
                             else { Image(systemName: tool.icon).font(.system(size: 14)) }
                         }.frame(width: 28, height: 28)
-                            .foregroundStyle(document.tool == tool ? Color.mint : Color.primary)
-                            .background(document.tool == tool ? Color.mint.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                            .foregroundStyle(document.tool == tool ? accent : Color.primary)
+                            .background(document.tool == tool ? accent.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 5))
                     }.buttonStyle(.plain).help(tool.rawValue).accessibilityLabel(tool.rawValue)
                 }
-                Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 18).padding(.horizontal, 4)
+                Rectangle().fill(WorkspaceTheme.border(scheme)).frame(width: 1, height: 18).padding(.horizontal, 4)
                 Menu {
                     ForEach(colors, id: \.0) { name, color in
                         Button(name) { document.color = color }
@@ -150,7 +168,8 @@ struct FloatingEditorToolbar: View {
                     Image(systemName: "circle.fill").foregroundStyle(document.color).font(.system(size: 15))
                         .frame(width: 28, height: 28)
                 }.menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 28, height: 28)
-                    .overlay(Circle().fill(document.color).frame(width: 14, height: 14).allowsHitTesting(false)).help("标注颜色").accessibilityLabel("标注颜色")
+                    .overlay(Circle().fill(document.color).frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(WorkspaceTheme.border(scheme), lineWidth: 1)).allowsHitTesting(false)).help("标注颜色").accessibilityLabel("标注颜色")
                 Menu {
                     Button("细 · 2 px") { document.lineWidth = 2 }
                     Button("中 · 4 px") { document.lineWidth = 4 }
@@ -168,7 +187,7 @@ struct FloatingEditorToolbar: View {
                     .font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
                     .lineLimit(1).minimumScaleFactor(0.8).frame(width: 76, alignment: .trailing)
             }.frame(height: 28)
-            Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
+            Rectangle().fill(WorkspaceTheme.border(scheme)).frame(height: 1)
             HStack(spacing: 6) {
                 if canSwitch {
                     actionButton("录屏", icon: "record.circle", width: 66) { switchMode(.regionRecord) }.help("继续录制原选区")
@@ -184,13 +203,15 @@ struct FloatingEditorToolbar: View {
                 if canSwitch { iconButton("arrow.up.left.and.arrow.down.right", help: "调整选区", action: adjust) }
                 iconButton("xmark", help: "取消 Esc", action: close).keyboardShortcut(.cancelAction)
                 actionButton("复制", icon: "doc.on.doc", width: 62, action: copy).keyboardShortcut("c", modifiers: .command)
-                actionButton("保存", icon: "checkmark", width: 62, prominent: true, action: save).keyboardShortcut("s", modifiers: .command)
+                actionButton("完成保存", icon: "checkmark", width: 86, prominent: true, action: save)
+                    .keyboardShortcut("s", modifiers: .command)
+                    .help("保存截图并关闭编辑器 · 回车 / ⌘S").accessibilityLabel("完成并保存截图")
             }.frame(height: 28)
         }.padding(.horizontal, 10).padding(.vertical, 10)
             .frame(width: Self.size.width, height: Self.size.height)
-            .background(Color(red: 0.12, green: 0.14, blue: 0.16), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.16)))
-            .preferredColorScheme(.dark)
+            .background(WorkspaceTheme.surface(scheme), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(WorkspaceTheme.border(scheme)))
+            .foregroundStyle(Color.primary).tint(accent)
     }
     private func iconButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -201,8 +222,8 @@ struct FloatingEditorToolbar: View {
         Button(action: action) {
             HStack(spacing: 5) { Image(systemName: icon); Text(title).lineLimit(1).fixedSize() }
                 .font(.system(size: 11, weight: .medium)).frame(width: width, height: 28)
-                .foregroundStyle(prominent ? Color.black : Color.primary)
-                .background(prominent ? Color.mint : Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+                .foregroundStyle(prominent ? WorkspaceTheme.accentForeground(scheme) : Color.primary)
+                .background(prominent ? accent : WorkspaceTheme.controlSurface(scheme), in: RoundedRectangle(cornerRadius: 5))
         }.buttonStyle(.plain)
     }
 }
@@ -273,7 +294,7 @@ final class EditorController {
         canvas.hasShadow = false
         if region != nil {
             canvas.contentView = NSHostingView(rootView: EditorCanvas(document: document, cancel: close, save: finish, copy: copy)
-                .overlay(Rectangle().stroke(Color.mint, lineWidth: 1).allowsHitTesting(false)))
+                .overlay(CaptureSelectionOutline().allowsHitTesting(false)))
         } else {
             canvas.contentView = NSHostingView(rootView: ScrollView([.horizontal, .vertical]) {
                 EditorCanvas(document: document, cancel: close, save: finish, copy: copy)

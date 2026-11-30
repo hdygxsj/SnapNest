@@ -309,9 +309,11 @@ struct MainView: View {
 
 struct CaptureHUD: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var scheme
+    private var accent: Color { WorkspaceTheme.accent(scheme) }
     var body: some View {
         HStack(spacing: 12) {
-            Circle().fill(model.phase == .recording ? Color.red : mint).frame(width: 8, height: 8)
+            Circle().fill(model.phase == .recording ? Color.red : accent).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 4) {
                 if model.startedAt != nil {
                     TimelineView(.periodic(from: .now, by: 0.25)) { _ in
@@ -325,13 +327,15 @@ struct CaptureHUD: View {
             if model.isRecordingSession {
                 Button { model.toggleRecordingPause() } label: {
                     Image(systemName: model.phase == .paused ? "play.fill" : "pause.fill").font(.system(size: 13)).padding(11)
-                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+                        .background(WorkspaceTheme.controlSurface(scheme), in: RoundedRectangle(cornerRadius: 9))
                 }.buttonStyle(.plain).disabled(!model.canToggleRecording).help(model.phase == .paused ? "继续录制" : "暂停录制")
             }
             Button { model.stop() } label: {
                 Image(systemName: "stop.fill").font(.system(size: 13)).padding(11)
                     .background(Color.red.opacity(0.16), in: RoundedRectangle(cornerRadius: 9))
             }.buttonStyle(.plain).disabled(model.phase == .stopping).help("结束并保存 · ⌘⇧X")
-        }.padding(16).frame(width: 350).background(panel).foregroundStyle(.white).preferredColorScheme(.dark)
+        }.padding(16).frame(width: 350).background(WorkspaceTheme.surface(scheme), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(WorkspaceTheme.border(scheme)))
+            .foregroundStyle(Color.primary).tint(accent)
     }
 }

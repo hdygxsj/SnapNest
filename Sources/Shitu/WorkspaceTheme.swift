@@ -22,6 +22,9 @@ enum WorkspaceAppearance: String, CaseIterable, Identifiable {
     func apply() { NSApp.appearance = selection.native }
     static func accent(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0.55, green: 0.48, blue: 1) : Color(red: 0.10, green: 0.43, blue: 0.94) }
     static func surface(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0.115, green: 0.12, blue: 0.16) : Color(red: 0.97, green: 0.975, blue: 0.985) }
+    static func accentForeground(_ scheme: ColorScheme) -> Color { scheme == .dark ? .black : .white }
+    static func controlSurface(_ scheme: ColorScheme) -> Color { Color.primary.opacity(scheme == .dark ? 0.07 : 0.045) }
+    static func border(_ scheme: ColorScheme) -> Color { Color.primary.opacity(scheme == .dark ? 0.16 : 0.09) }
 }
 
 struct Keycap: View {
@@ -43,7 +46,7 @@ struct WorkspaceCaptureButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let accent = WorkspaceTheme.accent(scheme)
         // The dark theme's lighter accent needs dark text for readable contrast.
-        let foreground = primary ? (scheme == .dark ? Color.black : Color.white) : Color.primary
+        let foreground = primary ? WorkspaceTheme.accentForeground(scheme) : Color.primary
         configuration.label
             .foregroundStyle(foreground)
             .background(primary ? accent : Color.primary.opacity(hovered ? 0.09 : 0.045), in: RoundedRectangle(cornerRadius: 12))

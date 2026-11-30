@@ -40,6 +40,20 @@ enum CaptureFlowVerification {
         guard let root = canvasWindow.contentView, let canvas = findCanvas(root) else {
             print("FAIL missing editor canvas"); return false
         }
+        for code: UInt16 in [36, 76] {
+            let keyboardCanvas = CanvasView(document: EditorDocument(image: EditorVerification.fixture()))
+            var finishedByReturn = false
+            keyboardCanvas.save = { finishedByReturn = true }
+            let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: 0, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code)!
+            keyboardCanvas.keyDown(with: key)
+            guard finishedByReturn else { print("FAIL Return must finish and save screenshot"); return false }
+        }
+        guard let tools = NSApp.windows.first(where: { $0.title == "轻屿 · 选区工具条" && $0.isVisible }),
+              NSScreen.screens.contains(where: { $0.visibleFrame.contains(tools.frame) }) else {
+            print("FAIL completion toolbar must remain visible on screen"); return false
+        }
+        print("Screenshot completion verified: Return / keypad Enter saves, completion toolbar visible")
         editor.handleOutsideClick(at: CGPoint(x: canvasWindow.frame.midX, y: canvasWindow.frame.midY))
         guard closedCount == 0 else { print("FAIL inside click dismissed editor"); return false }
         if let toolbar = NSApp.windows.first(where: { $0.title == "轻屿 · 选区工具条" }) {
